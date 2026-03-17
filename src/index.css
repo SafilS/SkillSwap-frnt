@@ -1,0 +1,157 @@
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* ============================================
+       SkillSwap — Dark Premium Theme
+       ============================================ */
+
+    /* Deep navy backgrounds */
+    --background: 222 47% 7%;        /* #080E1A deep navy */
+    --foreground: 213 31% 91%;       /* soft white */
+
+    --card: 222 40% 10%;             /* #0F1624 card surface */
+    --card-foreground: 213 31% 91%;
+
+    --popover: 222 40% 12%;
+    --popover-foreground: 213 31% 91%;
+
+    /* Primary: Teal #0D9488 */
+    --primary: 174 91% 32%;
+    --primary-foreground: 0 0% 100%;
+    --primary-light: 174 50% 18%;
+    --primary-glow: 174 80% 45%;
+
+    /* Secondary: Indigo #6366F1 */
+    --secondary: 239 84% 67%;
+    --secondary-foreground: 0 0% 100%;
+    --secondary-light: 239 40% 18%;
+
+    /* Accent: Amber #F59E0B */
+    --accent: 38 92% 50%;
+    --accent-foreground: 0 0% 100%;
+    --accent-light: 38 50% 15%;
+
+    --muted: 222 35% 14%;
+    --muted-foreground: 215 20% 55%;
+
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 222 30% 18%;
+    --input: 222 30% 16%;
+    --ring: 174 91% 32%;
+
+    --radius: 0.75rem;
+
+    /* Gradients */
+    --gradient-hero: radial-gradient(ellipse at 20% 50%, hsl(174 91% 32% / 0.12) 0%, transparent 60%),
+                     radial-gradient(ellipse at 80% 20%, hsl(239 84% 67% / 0.08) 0%, transparent 60%);
+    --gradient-primary: linear-gradient(135deg, hsl(174 91% 32%), hsl(174 80% 42%));
+    --gradient-secondary: linear-gradient(135deg, hsl(239 84% 67%), hsl(250 80% 72%));
+    --gradient-accent: linear-gradient(135deg, hsl(38 92% 50%), hsl(32 90% 58%));
+    --gradient-card: linear-gradient(145deg, hsl(222 40% 11%), hsl(222 35% 9%));
+    --gradient-match: linear-gradient(135deg, hsl(174 91% 32% / 0.15), hsl(239 84% 67% / 0.15));
+    --gradient-glow: linear-gradient(135deg, hsl(174 91% 32% / 0.2), hsl(239 84% 67% / 0.2));
+
+    /* Shadows */
+    --shadow-sm: 0 1px 3px hsl(0 0% 0% / 0.3);
+    --shadow-md: 0 4px 16px hsl(0 0% 0% / 0.4);
+    --shadow-lg: 0 8px 32px hsl(0 0% 0% / 0.5);
+    --shadow-card: 0 2px 12px hsl(0 0% 0% / 0.4), 0 0 0 1px hsl(222 30% 20% / 0.5);
+    --shadow-card-hover: 0 8px 32px hsl(0 0% 0% / 0.5), 0 0 0 1px hsl(174 91% 32% / 0.3), 0 0 24px hsl(174 91% 32% / 0.1);
+    --shadow-glow: 0 0 40px hsl(174 91% 32% / 0.2);
+
+    /* Sidebar (deep navy) */
+    --sidebar-background: 222 50% 5%;
+    --sidebar-foreground: 215 20% 65%;
+    --sidebar-primary: 174 91% 32%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 222 40% 10%;
+    --sidebar-accent-foreground: 213 31% 91%;
+    --sidebar-border: 222 30% 12%;
+    --sidebar-ring: 174 91% 32%;
+  }
+}
+
+@layer base {
+  * { @apply border-border; }
+
+  html { @apply scroll-smooth; }
+
+  body {
+    @apply bg-background text-foreground;
+    font-family: 'Inter', system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: hsl(var(--background)); }
+  ::-webkit-scrollbar-thumb { background: hsl(var(--border)); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: hsl(var(--muted-foreground)); }
+}
+
+@layer utilities {
+  .font-display { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; }
+  .font-body { font-family: 'Inter', system-ui, sans-serif; }
+
+  .gradient-hero { background: var(--gradient-hero); }
+  .gradient-primary { background: var(--gradient-primary); }
+  .gradient-secondary { background: var(--gradient-secondary); }
+  .gradient-accent { background: var(--gradient-accent); }
+  .gradient-match { background: var(--gradient-match); }
+  .gradient-glow { background: var(--gradient-glow); }
+
+  .shadow-card { box-shadow: var(--shadow-card); }
+  .shadow-card-hover { box-shadow: var(--shadow-card-hover); }
+  .shadow-glow { box-shadow: var(--shadow-glow); }
+
+  .skill-tag-offer {
+    @apply bg-primary/15 text-primary border border-primary/25 text-xs font-medium px-2.5 py-1 rounded-full;
+  }
+  .skill-tag-want {
+    @apply bg-secondary/15 text-secondary border border-secondary/25 text-xs font-medium px-2.5 py-1 rounded-full;
+  }
+  .skill-tag-accent {
+    @apply bg-accent/15 text-accent border border-accent/25 text-xs font-medium px-2.5 py-1 rounded-full;
+  }
+
+  .glass-card {
+    background: hsl(222 40% 10% / 0.8);
+    backdrop-filter: blur(16px);
+    border: 1px solid hsl(222 30% 20% / 0.6);
+  }
+
+  .glass-nav {
+    background: hsl(222 47% 7% / 0.85);
+    backdrop-filter: blur(20px);
+    border-bottom: 1px solid hsl(222 30% 18% / 0.8);
+  }
+
+  .glow-primary { box-shadow: 0 0 20px hsl(174 91% 32% / 0.3); }
+  .glow-secondary { box-shadow: 0 0 20px hsl(239 84% 67% / 0.3); }
+  .glow-accent { box-shadow: 0 0 20px hsl(38 92% 50% / 0.4); }
+
+  .text-gradient-primary {
+    background: var(--gradient-primary);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .text-gradient-secondary {
+    background: var(--gradient-secondary);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+}
