@@ -17,8 +17,8 @@ import {
 const NAV_ITEMS = [
   { id: "overview", icon: LayoutDashboard, label: "Overview" },
   { id: "matches", icon: Sparkles, label: "AI Matches" },
+  { id: "requests", icon: ArrowRightLeft, label: "Requests" },
   { id: "messages", icon: MessageSquare, label: "Messages" },
-  { id: "schedule", icon: Calendar, label: "Schedule" },
   { id: "profile", icon: User, label: "My Profile" },
 ];
 
@@ -59,7 +59,7 @@ interface SkillMatch {
 }
 
 export default function Dashboard() {
-  const { user, profile } = useAuth();
+  const { user, profile, session } = useAuth();
   const { toast } = useToast();
   const [activeNav, setActiveNav] = useState("overview");
 
@@ -76,6 +76,9 @@ export default function Dashboard() {
   const [loadingMatches, setLoadingMatches] = useState(false);
   const [allProfiles, setAllProfiles] = useState<any[]>([]);
 
+  // Requests
+  const [exchangeRequests, setExchangeRequests] = useState<{sent: any[], received: any[]}>({ sent: [], received: [] });
+
   // Sessions
   const [sessions, setSessions] = useState<any[]>([]);
 
@@ -89,11 +92,83 @@ export default function Dashboard() {
     loadConversations();
   }, [user]);
 
-  // Load sessions
+  // Load sessions and requests
   useEffect(() => {
     if (!user) return;
     loadSessions();
+    loadRequests();
   }, [user]);
+
+  const loadRequests = async () => {
+    if (!session?.access_token) return;
+    try {
+      const res = await fetch("http://localhost:5000/api/exchanges", {
+        headers: { Authorization: `Bearer ${session.access_token}` }
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setExchangeRequests(data);
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  const handleRequestSwap = async (receiverId: string) => {
+    if (!session?.access_token) return;
+    
+    // Quick MVP prompt for details
+    const skillOffered = window.prompt("What skill are you offering to teach?", "React JS");
+    if (!skillOffered) return;
+    const skillRequested = window.prompt("What skill do you want to learn from them?", "UI Design");
+    if (!skillRequested) return;
+    const dateStr = window.prompt("When would you like to schedule this? (e.g., Tomorrow at 5 PM)", "Tomorrow at 5 PM");
+    
+    try {
+      const res = await fetch("http://localhost:5000/api/exchanges", {
+        method: "POST",
+        headers: { 
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session.access_token}` 
+        },
+        body: JSON.stringify({
+          receiverId,
+          skillOffered,
+          skillRequested,
+          message: `Proposed Time: ${dateStr}`
+        })
+      });
+      if (res.ok) {
+        toast({ title: "Exchange request sent!" });
+        loadRequests();
+      } else {
+        const err = await res.json();
+        toast({ title: "Failed to request", description: err.error, variant: "destructive" });
+      }
+    } catch (e) {
+      toast({ title: "Error", variant: "destructive" });
+    }
+  };
+
+  const handleRespondRequest = async (id: string, status: 'accepted' | 'rejected') => {
+    if (!session?.access_token) return;
+    try {
+      const res = await fetch(`http://localhost:5000/api/exchanges/${id}`, {
+        method: "PUT",
+        headers: { 
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session.access_token}` 
+        },
+        body: JSON.stringify({ status })
+      });
+      if (res.ok) {
+        toast({ title: `Request ${status}` });
+        loadRequests();
+      }
+    } catch (e) {
+      toast({ title: "Error", variant: "destructive" });
+    }
+  };
 
   // Real-time messages subscription removed temporarily
   // Load conversations
@@ -133,12 +208,14 @@ export default function Dashboard() {
   };
 
   const loadMatches = async () => {
-    if (!user) return;
+    if (!user || !session) return;
     setLoadingMatches(true);
 
     try {
       // Fetch matches from the new Node.js backend instead of Supabase
-      const response = await fetch(`http://localhost:5000/api/matches/${user.id}`);
+      const response = await fetch(`http://localhost:5000/api/matches/${user.id}`, {
+        headers: { Authorization: `Bearer ${session.access_token}` }
+      });
       if (response.ok) {
         const matchData = await response.json();
         setMatches(matchData);
@@ -402,9 +479,9 @@ export default function Dashboard() {
                       </div>
                       <div className="flex gap-2">
                         <Button size="sm" variant="outline"
-                          onClick={() => startConversation(m.other_profile!.user_id)}
+                          onClick={() => handleRequestSwap(m.other_profile!.user_id)}
                           className="gap-1.5 text-xs border-border hover:border-primary/40">
-                          <MessageSquare className="h-3.5 w-3.5" /> Chat
+                          <ArrowRightLeft className="h-3.5 w-3.5" /> Request Swap
                         </Button>
                         <Link to={`/profile/${m.other_profile?.user_id}`}>
                           <Button size="sm" className="gradient-primary text-primary-foreground border-0 text-xs hover:opacity-90">
@@ -416,6 +493,64 @@ export default function Dashboard() {
                   </div>
                 </motion.div>
               ))}
+            </div>
+          </div>
+        )}
+
+        {/* REQUESTS */}
+        {activeNav === "requests" && (
+          <div className="p-6">
+            <h1 className="font-display font-800 text-2xl text-foreground mb-4">Skill Exchange Requests</h1>
+            
+            <div className="space-y-6">
+              <div>
+                <h2 className="text-lg font-bold mb-3 flex items-center gap-2">
+                  <ArrowRightLeft className="w-5 h-5 text-primary" /> Received Requests
+                </h2>
+                {exchangeRequests.received.length === 0 ? (
+                  <p className="text-muted-foreground text-sm">No pending requests received.</p>
+                ) : (
+                  <div className="space-y-3">
+                    {exchangeRequests.received.map((req) => (
+                      <div key={req._id} className="bg-card rounded-xl border border-border p-4 flex items-center justify-between">
+                        <div>
+                          <p className="font-bold">{req.senderId?.displayName || "Unknown User"}</p>
+                          <p className="text-sm text-muted-foreground">Wants to learn your {req.skillRequested}</p>
+                          <p className="text-sm text-primary">Offers to teach you {req.skillOffered}</p>
+                          <Badge variant="outline" className="mt-2">{req.status}</Badge>
+                        </div>
+                        {req.status === 'pending' && (
+                          <div className="flex gap-2">
+                            <Button size="sm" onClick={() => handleRespondRequest(req._id, 'accepted')} className="bg-green-600 hover:bg-green-700">Accept</Button>
+                            <Button size="sm" variant="destructive" onClick={() => handleRespondRequest(req._id, 'rejected')}>Reject</Button>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <h2 className="text-lg font-bold mb-3 flex items-center gap-2">
+                  <Send className="w-5 h-5 text-secondary" /> Sent Requests
+                </h2>
+                {exchangeRequests.sent.length === 0 ? (
+                  <p className="text-muted-foreground text-sm">You haven't sent any requests.</p>
+                ) : (
+                  <div className="space-y-3">
+                    {exchangeRequests.sent.map((req) => (
+                      <div key={req._id} className="bg-card rounded-xl border border-border p-4 flex items-center justify-between">
+                        <div>
+                          <p className="font-bold">To: {req.receiverId?.displayName || "Unknown User"}</p>
+                          <p className="text-sm text-muted-foreground">You asked to learn {req.skillRequested}</p>
+                          <Badge variant="outline" className="mt-2">{req.status}</Badge>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         )}

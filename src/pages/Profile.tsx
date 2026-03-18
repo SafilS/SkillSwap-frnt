@@ -18,63 +18,120 @@ import {
 } from "lucide-react";
 import CalendarComponent from "react-calendar";
 import "react-calendar/dist/Calendar.css";
-import { useState } from "react";
-
-const MOCK_PROFILE = {
-  id: "1",
-  name: "Aisha Patel",
-  bio: "Machine learning engineer passionate about making AI accessible. I love teaching Python and data science, and I'm eager to improve my creative skills.",
-  location: "San Francisco, CA",
-  trustScore: 4.9,
-  reviewCount: 38,
-  sessionsCompleted: 52,
-  avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=Aisha",
-  availability: ["Mon evenings", "Sat & Sun"],
-  offering: [
-    { name: "Python", level: 90, category: "Tech" },
-    { name: "Data Science", level: 85, category: "Tech" },
-    { name: "Machine Learning", level: 80, category: "Tech" },
-    { name: "SQL", level: 75, category: "Tech" },
-  ],
-  learning: [
-    { name: "UI/UX Design", level: 20, category: "Design" },
-    { name: "Photography", level: 15, category: "Arts" },
-    { name: "Spanish", level: 10, category: "Language" },
-  ],
-  reviews: [
-    {
-      name: "James Chen",
-      avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=James",
-      rating: 5,
-      text: "Aisha explained Python concepts brilliantly! Her teaching style is patient and clear. Highly recommend!",
-      skill: "Python",
-      date: "2 weeks ago",
-    },
-    {
-      name: "Sophie Laurent",
-      avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=Sophie",
-      rating: 5,
-      text: "Amazing session on data visualization. I learned more in 2 hours than in weeks of self-study.",
-      skill: "Data Science",
-      date: "1 month ago",
-    },
-  ],
-};
+import { useAuth } from "@/contexts/AuthContext";
+import { useToast } from "@/hooks/use-toast";
+import { useState, useEffect } from "react";
 
 const levelColors: Record<string, string> = {
   Tech: "text-secondary",
   Design: "text-primary",
   Arts: "text-accent",
   Language: "text-primary",
+  General: "text-foreground",
 };
 
 export default function Profile() {
-  const p = MOCK_PROFILE;
+  const { session, profile: authProfile } = useAuth();
+  const { toast } = useToast();
+  
+  const [loading, setLoading] = useState(true);
+  const [p, setP] = useState<any>(null);
   const [date, setDate] = useState<Date | null>(new Date());
   
+  const [newOfferSkill, setNewOfferSkill] = useState("");
+  const [newLearnSkill, setNewLearnSkill] = useState("");
+  
+  useEffect(() => {
+    fetchProfile();
+  }, [session]);
+
+  const fetchProfile = async () => {
+    if (!session?.access_token) return;
+    try {
+      const res = await fetch("http://localhost:5000/api/profile/me", {
+        headers: { Authorization: `Bearer ${session.access_token}` }
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const offering = data.skills.filter((s: any) => s.type === "offering");
+        const learning = data.skills.filter((s: any) => s.type === "learning");
+        
+        setP({
+          name: data.user.displayName,
+          bio: data.user.bio || "No bio yet.",
+          location: data.user.location || "Earth",
+          trustScore: data.user.trustScore,
+          sessionsCompleted: data.user.sessionsCompleted || 0,
+          reviewCount: 0,
+          avatar: data.user.avatarUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${data.user.displayName}`,
+          availability: data.user.availability || [],
+          offering,
+          learning,
+          reviews: [] // Mock or fetch reviews later
+        });
+      }
+    } catch (e) {
+      console.error(e);
+      toast({ title: "Failed to load profile", variant: "destructive" });
+    } finally {
+      setLoading(false);
+    }
+  };
+  
+  const handleAddSkill = async (e: React.FormEvent, type: 'offering' | 'learning') => {
+    e.preventDefault();
+    if (!session?.access_token) return;
+    const skillName = type === 'offering' ? newOfferSkill.trim() : newLearnSkill.trim();
+    if (!skillName) return;
+
+    try {
+      const res = await fetch("http://localhost:5000/api/skills", {
+        method: "POST",
+        headers: { 
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session.access_token}` 
+        },
+        body: JSON.stringify({ name: skillName, category: "Tech", type })
+      });
+      if (res.ok) {
+        toast({ title: "Skill added!" });
+        if (type === 'offering') setNewOfferSkill("");
+        else setNewLearnSkill("");
+        fetchProfile();
+      } else {
+        const err = await res.json();
+        toast({ title: "Error adding skill", description: err.error, variant: "destructive" });
+      }
+    } catch (e) {
+      toast({ title: "Error adding skill", variant: "destructive" });
+    }
+  };
+
+  const handleDeleteSkill = async (id: string) => {
+    if (!session?.access_token) return;
+    try {
+      const res = await fetch(`http://localhost:5000/api/skills/${id}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${session.access_token}` }
+      });
+      if (res.ok) {
+        fetchProfile();
+      }
+    } catch (e) {
+      toast({ title: "Error removing skill", variant: "destructive" });
+    }
+  };
+
   const handleScheduleRequest = () => {
     alert(`Exchange request sent for ${date?.toLocaleDateString()}`);
   };
+
+  if (loading) {
+    return <div className="min-h-screen flex items-center justify-center">Loading profile...</div>;
+  }
+  if (!p) {
+    return <div className="min-h-screen flex items-center justify-center">Please log in to view profile.</div>;
+  }
 
   return (
     <div className="min-h-screen bg-background">
@@ -188,14 +245,32 @@ export default function Profile() {
                   <span className="h-2 w-2 rounded-full bg-primary" />
                   <span className="text-primary">Offering</span>
                 </h3>
+                
+                <form onSubmit={(e) => handleAddSkill(e, 'offering')} className="flex gap-2 mb-4">
+                  <input
+                    type="text"
+                    placeholder="E.g., React, Java"
+                    value={newOfferSkill}
+                    onChange={(e) => setNewOfferSkill(e.target.value)}
+                    className="flex-1 rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                  />
+                  <Button type="submit" size="sm" variant="secondary">Add</Button>
+                </form>
+
                 <div className="space-y-4">
-                  {p.offering.map((skill) => (
+                  {p.offering.length === 0 && <p className="text-sm text-muted-foreground">No skills added yet.</p>}
+                  {p.offering.map((skill: any) => (
                     <div key={skill.name}>
                       <div className="flex justify-between items-center mb-1.5">
                         <span className="text-sm font-medium text-foreground">{skill.name}</span>
-                        <span className={`text-xs font-semibold ${levelColors[skill.category]}`}>
-                          {skill.level}%
-                        </span>
+                        <div className="flex items-center gap-2">
+                          <span className={`text-xs font-semibold ${levelColors[skill.category] || "text-current"}`}>
+                            {skill.level}%
+                          </span>
+                          <button onClick={() => handleDeleteSkill(skill._id)} className="text-xs text-destructive hover:underline">
+                            Remove
+                          </button>
+                        </div>
                       </div>
                       <Progress value={skill.level} className="h-2 bg-muted [&>div]:bg-primary" />
                     </div>
@@ -214,14 +289,32 @@ export default function Profile() {
                   <span className="h-2 w-2 rounded-full bg-secondary" />
                   <span className="text-secondary">Wants to Learn</span>
                 </h3>
+
+                <form onSubmit={(e) => handleAddSkill(e, 'learning')} className="flex gap-2 mb-4">
+                  <input
+                    type="text"
+                    placeholder="E.g., UI Design, DSA"
+                    value={newLearnSkill}
+                    onChange={(e) => setNewLearnSkill(e.target.value)}
+                    className="flex-1 rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                  />
+                  <Button type="submit" size="sm" variant="secondary">Add</Button>
+                </form>
+
                 <div className="space-y-4">
-                  {p.learning.map((skill) => (
+                  {p.learning.length === 0 && <p className="text-sm text-muted-foreground">No skills added yet.</p>}
+                  {p.learning.map((skill: any) => (
                     <div key={skill.name}>
                       <div className="flex justify-between items-center mb-1.5">
                         <span className="text-sm font-medium text-foreground">{skill.name}</span>
-                        <span className="text-xs font-semibold text-muted-foreground">
-                          {skill.level < 30 ? "Beginner" : skill.level < 60 ? "Intermediate" : "Advanced"}
-                        </span>
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-semibold text-muted-foreground">
+                            {skill.level < 30 ? "Beginner" : skill.level < 60 ? "Intermediate" : "Advanced"}
+                          </span>
+                          <button onClick={() => handleDeleteSkill(skill._id)} className="text-xs text-destructive hover:underline">
+                            Remove
+                          </button>
+                        </div>
                       </div>
                       <Progress value={skill.level} className="h-2 bg-muted [&>div]:bg-secondary" />
                     </div>
